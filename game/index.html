@@ -1,0 +1,57 @@
+<!doctype html><meta charset=utf-8><title>Sky Courier — Flight Game</title>
+<style>body{margin:0;background:#0b1d33;color:#fff;font-family:system-ui;text-align:center}canvas{background:linear-gradient(#6db9e8,#dff4ff 70%);border-radius:12px;max-width:96vw}button{padding:8px 18px;border:0;border-radius:8px;background:#ffb703;font-weight:700;cursor:pointer}</style>
+<h2>✈ Sky Courier — deliver parcels, thread the rings, dodge storms</h2>
+<p>↑↓ / W S / mouse to climb &amp; dive · Space boost · P pause · 📦 parcel +10 · ⭕ target ring +25 · ⛈ storm −1 life · speed rises over time</p>
+<canvas id=c width=900 height=480></canvas><br><button onclick=start()>Start / Restart</button> <span id=s></span>
+<script>
+let x=c.getContext('2d'),y=240,v=0,score=0,life=3,t=0,obs=[],pk=[],ring=[],run=0,pause=0,keys={};
+onkeydown=e=>{keys[e.key]=1;if(e.key=='p'||e.key=='P')pause=!pause};
+onkeyup=e=>keys[e.key]=0;
+c.onmousemove=e=>{let r=c.getBoundingClientRect();y=(e.clientY-r.top)*480/r.height};
+c.ontouchmove=e=>{e.preventDefault();let r=c.getBoundingClientRect(),p=e.touches[0];y=(p.clientY-r.top)*480/r.height};
+let best=+localStorage.getItem('skyCourierBest')||0;
+function start(){y=240;v=0;score=0;life=3;t=0;obs=[];pk=[];ring=[];run=1;pause=0}
+function dial(cx,cy,r,label,val,max){x.fillStyle='#10243ee6';x.beginPath();x.arc(cx,cy,r,0,7);x.fill();
+ x.strokeStyle='#7fd4ff';x.lineWidth=2;x.stroke();let a=Math.PI*.75+Math.min(val/max,1)*Math.PI*1.5;
+ x.strokeStyle='#ffb703';x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(a)*(r-6),cy+Math.sin(a)*(r-6));x.stroke();
+ x.fillStyle='#fff';x.font='bold 11px system-ui';x.textAlign='center';x.fillText(label,cx,cy+r-5);x.textAlign='left'}
+function loop(){requestAnimationFrame(loop);x.clearRect(0,0,900,480);
+ // sky, sun, clouds over recognisable terrain: hills, river, fields, runway
+ x.fillStyle='#fff3b0';x.beginPath();x.arc(820,62,30,0,7);x.fill();
+ x.fillStyle='#ffffffb8';for(let i=0;i<8;i++){let cx=(i*170-t*2)%1020;if(cx<0)cx+=1020;x.beginPath();x.ellipse(cx,55+i*42%260,58,18,0,0,7);x.fill()}
+ x.fillStyle='#8fbf7f';x.beginPath();x.moveTo(0,400);
+ for(let i=0;i<=9;i++)x.lineTo(i*100,368+Math.sin(i*1.7+t*.01)*26);x.lineTo(900,480);x.lineTo(0,480);x.fill();
+ x.fillStyle='#4f9dd8';x.beginPath();x.moveTo(0,452);
+ for(let i=0;i<=9;i++)x.lineTo(i*100,438+Math.sin(i*2.3-t*.02)*10);x.lineTo(900,480);x.lineTo(0,480);x.fill();
+ // runway ahead on the ground with threshold stripes and centreline
+ x.fillStyle='#3a3f46';x.fillRect(0,442,900,26);
+ x.fillStyle='#fff';for(let i=0;i<12;i++){let rx=(i*90-t*5)%990;if(rx<0)rx+=990;x.fillRect(rx,453,42,4)}
+ x.fillStyle='#ffd60a';for(let i=0;i<18;i++){let rx=(i*56-t*5)%950;if(rx<0)rx+=950;x.fillRect(rx,442,8,3);x.fillRect(rx,465,8,3)}
+ if(run&&!pause){t++;v+=((keys.ArrowUp||keys.w||keys.W)?-.5:(keys.ArrowDown||keys.s||keys.S)?.5:0);v*=.88;
+  y+=v+(keys[' ']?-2.2:0);y=Math.max(45,Math.min(420,y));
+  if(t%55==0)obs.push({x:920,y:60+Math.random()*340});
+  if(t%80==0)pk.push({x:920,y:60+Math.random()*340});
+  if(t%130==0)ring.push({x:920,y:90+Math.random()*300});
+  let sp=4+t/900+(keys[' ']?2:0);
+  obs.forEach(o=>o.x-=sp);pk.forEach(o=>o.x-=sp);ring.forEach(o=>o.x-=sp);
+  obs=obs.filter(o=>{if(Math.hypot(o.x-140,o.y-y)<42){life--;return 0}return o.x>-40});
+  pk=pk.filter(o=>{if(Math.hypot(o.x-140,o.y-y)<45){score+=10;return 0}return o.x>-40});
+  ring=ring.filter(o=>{if(Math.hypot(o.x-140,o.y-y)<40){score+=25;return 0}return o.x>-60});
+  score+=.02;if(life<=0){run=0;if((score|0)>best){best=score|0;localStorage.setItem('skyCourierBest',best)}}}
+ // target rings ahead, parcels, storms
+ ring.forEach(o=>{x.strokeStyle='#ff5964';x.lineWidth=7;x.beginPath();x.arc(o.x,o.y,34,0,7);x.stroke();
+  x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.arc(o.x,o.y,24,0,7);x.stroke()});
+ x.font='42px serif';obs.forEach(o=>x.fillText('⛈',o.x-20,o.y+14));pk.forEach(o=>x.fillText('📦',o.x-20,o.y+14));
+ // aircraft in frame, chase view, banking with climb rate
+ x.save();x.translate(140,y);x.rotate(v*.035);x.font='58px serif';x.fillText('✈️',-29,20);x.restore();
+ // HUD: altitude, speed, heading, score, lives
+ let alt=Math.round((440-y)*3),spd=Math.round(92+t/28+(keys[' ']?38:0)),hdg=((90+Math.round(v*4))%360+360)%360;
+ x.fillStyle='#0b1d33d9';x.fillRect(0,0,900,42);x.fillStyle='#aef';x.font='bold 19px ui-monospace,monospace';
+ x.fillText(`ALT ${alt} m   SPD ${spd} kt   HDG ${String(hdg).padStart(3,'0')}°   SCORE ${score|0}   BEST ${best}   LIVES ${'❤'.repeat(Math.max(life,0))}`,16,28);
+ dial(52,428,34,'ALT',alt,1200);dial(132,428,34,'SPD',spd,260);dial(212,428,34,'HDG',hdg,360);
+ x.fillStyle='#123';x.font='bold 17px system-ui';
+ if(pause)x.fillText('PAUSED — press P',390,70);
+ if(!run)x.fillText(life<=0?'Game over — press Start':'Press Start',390,70);
+ s.textContent=run?(pause?'Paused':'Flying — thread rings, grab parcels'):'Game over / ready';}
+loop();start();
+</script>
